@@ -31,3 +31,8 @@ export function deriveHostStatus(
   const age = now.getTime() - lastSeenAt.getTime();
   return age <= timeoutMs ? 'online' : 'offline';
 }
+
+/** Mengubah string dari database menjadi Severity; nilai tak dikenal jadi 'info'. */
+export function toSeverity(value: string): Severity {
+  return isSeverity(value) ? value : 'info';
+}

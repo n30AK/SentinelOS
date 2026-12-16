@@ -19,9 +19,22 @@ Diperbarui: 2026-12-16
 - Logika murni `lib/severity.ts` dengan 7 unit test (lulus).
 - `npm run build` dan type-check lulus.
 
+- Migrasi 2 `agent_ingestion` diterapkan: token per host (SHA-256), fungsi `ingest_heartbeat` dan `ingest_event` (security definer, dapat dipanggil role anon), kolom `acknowledged_at`, dan policy acknowledge.
+- Endpoint `POST /api/ingest/heartbeat` dan `POST /api/ingest/event`.
+- Halaman detail host dengan tampilan token sekali (cookie 5 menit) dan rotasi token.
+- Acknowledge alert dari dashboard.
+- Pengujian integrasi SQL `supabase/tests/rls_and_ingestion.sql` lulus 8/8 di project live (dengan rollback). Kontrol negatif memastikan kegagalan terlapor.
+- CI GitHub Actions: type-check, unit test, build.
+- 16 unit test lulus.
+
+## Keterbatasan yang diketahui
+
+- Endpoint ingestion belum diuji end-to-end lewat HTTP terhadap Supabase dari sandbox pengembangan karena sandbox tidak bisa menjangkau `supabase.co`. Jalur SQL sudah diuji langsung di database.
+- Belum ada rate limiting pada endpoint ingestion.
+- Token tampil di cookie httpOnly selama 5 menit setelah dibuat. Setelah itu tidak bisa dilihat lagi, hanya bisa diganti.
+
 ## Belum dikerjakan
 
-- Endpoint ingestion dari agent (heartbeat dan event).
-- Alert dan notifikasi.
-- CI.
-- Pengujian RLS secara otomatis terhadap database.
+- Rate limiting ingestion.
+- Notifikasi (email/webhook) untuk alert critical.
+- Grafik dan retensi data.

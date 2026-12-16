@@ -23,6 +23,28 @@ npm run dev                  # http://localhost:3000
 
 Buat user di Supabase Auth (Dashboard > Authentication > Users) untuk masuk.
 
+## API ingestion (agent)
+
+Setiap host punya token agent (ditampilkan sekali saat dibuat di halaman host; bisa diganti kapan saja).
+
+```bash
+# Heartbeat: tandai host online
+curl -X POST https://<domain>/api/ingest/heartbeat \
+  -H "Authorization: Bearer <TOKEN>"
+
+# Event keamanan
+curl -X POST https://<domain>/api/ingest/event \
+  -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" \
+  -d '{"severity":"critical","kind":"malware_detected","message":"..."}'
+```
+
+Respons: `401` untuk token salah, `400` untuk payload tidak valid, `201` untuk event tersimpan.
+
+## Pengujian
+
+- `npm test`: unit test logika murni (parsing, token, severity).
+- `supabase/tests/rls_and_ingestion.sql`: 8 pengujian integrasi RLS dan ingestion. Dibungkus transaksi dan di-rollback. Jalankan di SQL editor Supabase.
+
 ## Perintah
 
 | Perintah | Fungsi |
@@ -40,7 +62,9 @@ Buat user di Supabase Auth (Dashboard > Authentication > Users) untuk masuk.
 
 ## Roadmap singkat
 
-- [ ] Endpoint ingestion heartbeat dan event dari agent (Route Handler dengan token per host)
-- [ ] Aturan alert dan notifikasi
-- [ ] Halaman detail host dan grafik event
-- [ ] Pengujian end-to-end dan CI
+- [x] Endpoint ingestion heartbeat dan event dari agent (token per host, disimpan sebagai SHA-256)
+- [x] Acknowledge alert dan halaman detail host
+- [x] Pengujian RLS dan ingestion (SQL) serta CI GitHub Actions
+- [ ] Rate limiting pada endpoint ingestion
+- [ ] Notifikasi (email/webhook) untuk alert critical
+- [ ] Grafik event dan retensi data

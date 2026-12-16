@@ -1,8 +1,10 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { deriveHostStatus, isSeverity, worstSeverity, type Severity } from '@/lib/severity';
-import { addHost } from './actions';
+import { deriveHostStatus, toSeverity } from '@/lib/severity';
+import { addHost, acknowledgeEvent } from './actions';
 import { signOut } from './login/actions';
+import { SeverityBar } from './components';
 
 type HostRow = { id: string; name: string; hostname: string | null; last_seen_at: string | null };
 type EventRow = { id: number; host_id: string; severity: string; kind: string; message: string; created_at: string };
@@ -13,12 +15,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
-  const [hostsRes, eventsRes] = await Promise.all([
+  const [hostsRes, alertsRes, eventsRes] = await Promise.all([
     supabase.from('hosts').select('id, name, hostname, last_seen_at').order('created_at', { ascending: false }),
-    supabase.from('events').select('id, host_id, severity, kind, message, created_at').order('created_at', { ascending: false }).limit(50),
+    supabase.from('events').select('id, host_id, severity, kind, message, created_at')
+      .is('acknowledged_at', null).in('severity', ['warning', 'critical'])
+      .order('created_at', { ascending: false }).limit(20),
+    supabase.from('events').select('id, host_id, severity, kind, message, created_at')
+      .order('created_at', { ascending: false }).limit(50),
   ]);
 
   const hosts = (hostsRes.data ?? []) as HostRow[];
+  const alerts = (alertsRes.data ?? []) as EventRow[];
   const events = (eventsRes.data ?? []) as EventRow[];
   const now = new Date();
   const hostName = new Map(hosts.map((h) => [h.id, h.name]));
@@ -42,22 +49,33 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </section>
 
       <section>
+        <h2>Alert terbuka ({alerts.length})</h2>
+        {alerts.length === 0 ? <p>Tidak ada alert terbuka.</p> : (
+          <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gap: '0.5rem' }}>
+            {alerts.map((e) => (
+              <li key={e.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem' }}>
+                <span><SeverityBar severity={toSeverity(e.severity)} /><strong> {e.kind}</strong> — {hostName.get(e.host_id) ?? 'host tidak dikenal'}<br /><small>{e.message}</small></span>
+                <form action={acknowledgeEvent.bind(null, e.id)}><button type="submit">Tandai dibaca</button></form>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section>
         <h2>Host ({hosts.length})</h2>
         {hosts.length === 0 ? <p>Belum ada host.</p> : (
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr><th align="left">Nama</th><th align="left">Hostname</th><th align="left">Status</th><th align="left">Terakhir terlihat</th><th align="left">Event</th></tr></thead>
+            <thead><tr><th align="left">Nama</th><th align="left">Hostname</th><th align="left">Status</th><th align="left">Terakhir terlihat</th></tr></thead>
             <tbody>
               {hosts.map((h) => {
                 const seen = h.last_seen_at ? new Date(h.last_seen_at) : null;
-                const hostEvents = events.filter((e) => e.host_id === h.id);
-                const worst = worstSeverity(hostEvents.map((e) => e.severity).filter(isSeverity) as Severity[]);
                 return (
                   <tr key={h.id} style={{ borderTop: '1px solid #232b45' }}>
-                    <td>{h.name}</td>
+                    <td><Link href={`/hosts/${h.id}`}>{h.name}</Link></td>
                     <td>{h.hostname ?? '—'}</td>
                     <td>{deriveHostStatus(seen, now)}</td>
                     <td>{seen ? seen.toLocaleString('id-ID') : '—'}</td>
-                    <td>{worst ?? '—'}</td>
                   </tr>
                 );
               })}
@@ -71,8 +89,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         {events.length === 0 ? <p>Belum ada event.</p> : (
           <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gap: '0.5rem' }}>
             {events.map((e) => (
-              <li key={e.id} style={{ borderLeft: `4px solid ${e.severity === 'critical' ? '#ff5c5c' : e.severity === 'warning' ? '#ffb020' : '#4f8cff'}`, paddingLeft: '0.75rem' }}>
-                <strong>[{e.severity}] {e.kind}</strong> — {hostName.get(e.host_id) ?? 'host tidak dikenal'}
+              <li key={e.id}>
+                <SeverityBar severity={toSeverity(e.severity)} />
+                <strong> [{e.severity}] {e.kind}</strong> — {hostName.get(e.host_id) ?? 'host tidak dikenal'}
                 <div>{e.message}</div>
                 <small>{new Date(e.created_at).toLocaleString('id-ID')}</small>
               </li>
