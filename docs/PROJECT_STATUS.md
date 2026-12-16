@@ -24,8 +24,10 @@ Diperbarui: 2026-12-16
 - Halaman detail host dengan tampilan token sekali (cookie 5 menit) dan rotasi token.
 - Acknowledge alert dari dashboard.
 - Pengujian integrasi SQL `supabase/tests/rls_and_ingestion.sql` lulus 8/8 di project live (dengan rollback). Kontrol negatif memastikan kegagalan terlapor.
-- CI GitHub Actions: type-check, unit test, build.
-- 16 unit test lulus.
+- CI GitHub Actions (`.github/workflows/ci.yml`): type-check, unit test, build. Hijau pada setiap commit terakhir di branch.
+- 32 unit test lulus (7 berkas: severity, ingest, tokens, auth-messages, cctv, geometry).
+- Simulator desain CCTV di `/simulator` (tanpa login): FOV, PPM/PPF, tingkat pengenalan, jangkauan lantai, bitrate, bandwidth, penyimpanan. Tampilan 2D atas dan samping, tampilan 3D perspektif dengan orbit, dan denah 2D (PNG/JPG/SVG) dengan kamera yang diletakkan dengan klik. Denah tidak diunggah ke server. DWG dan VSDX belum didukung.
+- Tombol uji di detail host: tandai online dan kirim event uji lewat RLS.
 
 ## Keterbatasan yang diketahui
 
@@ -38,3 +40,7 @@ Diperbarui: 2026-12-16
 - Rate limiting ingestion.
 - Notifikasi (email/webhook) untuk alert critical.
 - Grafik dan retensi data.
+- Import denah DWG (AutoCAD) dan VSDX (Visio). Perlu parser atau layanan konversi di server.
+- Banyak kamera dalam satu denah.
+- Ekspor laporan Word dan Excel.
+- Verifikasi visual tampilan SVG simulator di browser (sandbox tidak bisa menampilkan halaman dengan benar).
