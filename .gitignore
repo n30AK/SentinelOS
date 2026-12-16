@@ -1,0 +1,23 @@
+# Dependensi dan artefak build
+node_modules/
+dist/
+build/
+out/
+coverage/
+__pycache__/
+*.pyc
+.venv/
+.env
+.env.*
+!.env.example
+
+# Editor dan OS
+.DS_Store
+.idea/
+.vscode/
+
+# Next.js dan Supabase lokal
+.next/
+next-env.d.ts
+*.tsbuildinfo
+supabase/.temp/
