@@ -1,27 +1,27 @@
 # SentinelOS — Project Status
 
-Dokumen ini mencatat kondisi proyek dan langkah berikutnya. Diperbarui secara otomatis oleh agen saat sesi kerja.
+Diperbarui: 2026-12-16
 
-## Kondisi saat ini (2026-12-16)
+## Keputusan
 
-| Sumber | Temuan |
-|---|---|
-| Repo `n30AK/SentinelOS` (branch `main`) | Hanya `README.md` berisi `# SentinelOS`. Tidak ada kode, tidak ada issue/PR. |
-| Branch kerja `arena/075c75a0-sentinelos` | Berbasis commit `4888774`, belum ada pekerjaan sebelumnya. |
-| Supabase project `SentinelOS` (ref `pnznrpsmpqpckozyfogc`, region `ap-northeast-2`) | Aktif dan sehat, tetapi kosong: 0 migration, 0 edge function, tidak ada tabel di schema `public`. |
-| Google Drive | Tidak ditemukan file terkait "SentinelOS". |
-| Dropbox | Tidak ditemukan file terkait "SentinelOS". |
+| Aspek | Pilihan | Alasan |
+|---|---|---|
+| Jenis produk | Platform monitoring dan keamanan host | Dikonfirmasi pemilik proyek |
+| Frontend/Backend | Next.js 15 (App Router) + TypeScript | Satu codebase untuk UI dan Server Actions |
+| Backend data | Supabase (Auth, Postgres, RLS) | Dikonfirmasi pemilik proyek |
+| Testing | Vitest | Ringan, native TypeScript |
 
-## Yang belum diketahui (perlu konfirmasi pemilik proyek)
+## Yang sudah dikerjakan
 
-1. **Tujuan produk**: SentinelOS itu apa? (sistem operasi, platform monitoring/keamanan, aplikasi, dll.)
-2. **Stack teknologi**: bahasa, framework, dan target runtime.
-3. **Peran Supabase**: apakah project Supabase dipakai sebagai backend, dan skema apa yang diharapkan.
-4. **Lingkup MVP**: fitur minimum untuk iterasi pertama.
+- Skema awal di `supabase/migrations/20261216000000_init_monitoring_schema.sql`, sudah diterapkan ke project Supabase `SentinelOS` (`pnznrpsmpqpckozyfogc`). RLS aktif, 4 policy di `hosts`, 3 di `events`, dan trigger kepemilikan host.
+- Login email dan kata sandi (Supabase Auth).
+- Dashboard: tambah host, daftar host dengan status dari heartbeat, dan event terbaru.
+- Logika murni `lib/severity.ts` dengan 7 unit test (lulus).
+- `npm run build` dan type-check lulus.
 
-## Langkah berikutnya yang disarankan
+## Belum dikerjakan
 
-- [ ] Konfirmasi tujuan, stack, dan lingkup MVP (lihat daftar di atas).
-- [ ] Tentukan struktur direktori kode sesuai stack yang dipilih.
-- [ ] Rancang skema database Supabase dan simpan sebagai migration di repo.
-- [ ] Siapkan pipeline CI dasar (lint + test).
+- Endpoint ingestion dari agent (heartbeat dan event).
+- Alert dan notifikasi.
+- CI.
+- Pengujian RLS secara otomatis terhadap database.
