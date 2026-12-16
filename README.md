@@ -94,3 +94,7 @@ Respons: `401` untuk token salah, `400` untuk payload tidak valid, `201` untuk e
 - Tambahkan beberapa kamera, lalu atur posisi tiap kamera di denah (klik atau isi X/Y).
 - Ringkasan sistem menjumlahkan bandwidth dan penyimpanan tiap kamera dengan retensinya sendiri.
 - Unduh hasil sebagai CSV (dibuka di Excel) atau Word (.doc). Nilai yang diawali `=`, `+`, `-`, `@` diberi apostrof agar tidak dieksekusi sebagai formula.
+
+## Rancangan agen AI
+
+Rancangan multi-agen (pembaca denah, analisis cakupan, pelapor, triage alert) ada di [`docs/AI_AGENTS_DESIGN.md`](docs/AI_AGENTS_DESIGN.md). Belum diimplementasikan.
