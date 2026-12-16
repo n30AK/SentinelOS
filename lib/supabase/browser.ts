@@ -1,0 +1,14 @@
+'use client';
+
+import { createBrowserClient } from '@supabase/ssr';
+
+/**
+ * Klien Supabase untuk browser. Login dan query dashboard dijalankan dari browser pengguna,
+ * sehingga tidak bergantung pada koneksi server ke Supabase. RLS tetap membatasi data per pemilik.
+ */
+export function createClient() {
+  return createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+  );
+}

@@ -1,47 +1,128 @@
+'use client';
+
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { createClient } from '@/lib/supabase/browser';
 import { deriveHostStatus, toSeverity } from '@/lib/severity';
-import { addHost, acknowledgeEvent } from './actions';
-import { signOut } from './login/actions';
-import { SeverityBar } from './components';
+import { generateAgentToken, hashAgentToken } from '@/lib/tokens';
+import { SeverityBar, TokenBanner } from './components';
 
 type HostRow = { id: string; name: string; hostname: string | null; last_seen_at: string | null };
 type EventRow = { id: number; host_id: string; severity: string; kind: string; message: string; created_at: string };
+type NewToken = { hostId: string; hostName: string; token: string };
 
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams;
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect('/login');
+export default function DashboardPage() {
+  const router = useRouter();
+  const [loaded, setLoaded] = useState(false);
+  const [hosts, setHosts] = useState<HostRow[]>([]);
+  const [alerts, setAlerts] = useState<EventRow[]>([]);
+  const [events, setEvents] = useState<EventRow[]>([]);
+  const [now, setNow] = useState<Date | null>(null);
+  const [newToken, setNewToken] = useState<NewToken | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const [hostsRes, alertsRes, eventsRes] = await Promise.all([
-    supabase.from('hosts').select('id, name, hostname, last_seen_at').order('created_at', { ascending: false }),
-    supabase.from('events').select('id, host_id, severity, kind, message, created_at')
-      .is('acknowledged_at', null).in('severity', ['warning', 'critical'])
-      .order('created_at', { ascending: false }).limit(20),
-    supabase.from('events').select('id, host_id, severity, kind, message, created_at')
-      .order('created_at', { ascending: false }).limit(50),
-  ]);
+  const load = useCallback(async () => {
+    const supabase = createClient();
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError || !user) {
+      router.replace('/login');
+      return;
+    }
+    const [h, a, e] = await Promise.all([
+      supabase.from('hosts').select('id, name, hostname, last_seen_at').order('created_at', { ascending: false }),
+      supabase.from('events').select('id, host_id, severity, kind, message, created_at')
+        .is('acknowledged_at', null).in('severity', ['warning', 'critical'])
+        .order('created_at', { ascending: false }).limit(20),
+      supabase.from('events').select('id, host_id, severity, kind, message, created_at')
+        .order('created_at', { ascending: false }).limit(50),
+    ]);
+    const failed = h.error ?? a.error ?? e.error;
+    if (failed) setError(`Gagal memuat data: ${failed.message}`);
+    setHosts((h.data ?? []) as HostRow[]);
+    setAlerts((a.data ?? []) as EventRow[]);
+    setEvents((e.data ?? []) as EventRow[]);
+    setNow(new Date());
+    setLoaded(true);
+  }, [router]);
 
-  const hosts = (hostsRes.data ?? []) as HostRow[];
-  const alerts = (alertsRes.data ?? []) as EventRow[];
-  const events = (eventsRes.data ?? []) as EventRow[];
-  const now = new Date();
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function onAddHost(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    const form = e.currentTarget;
+    const fd = new FormData(form);
+    const name = String(fd.get('name') ?? '').trim();
+    const hostname = String(fd.get('hostname') ?? '').trim() || null;
+    if (!name || name.length > 100) {
+      setError('Nama host harus 1–100 karakter.');
+      return;
+    }
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      router.replace('/login');
+      return;
+    }
+    const token = generateAgentToken();
+    const { data, error: insertError } = await supabase
+      .from('hosts')
+      .insert({ name, hostname, owner_id: user.id, token_hash: await hashAgentToken(token) })
+      .select('id, name')
+      .single();
+    if (insertError || !data) {
+      setError(`Host gagal ditambahkan: ${insertError?.message ?? 'tidak diketahui'}`);
+      return;
+    }
+    form.reset();
+    setNewToken({ hostId: data.id, hostName: data.name, token });
+    await load();
+  }
+
+  async function onAcknowledge(eventId: number) {
+    setError(null);
+    const { error: ackError } = await createClient()
+      .from('events')
+      .update({ acknowledged_at: new Date().toISOString() })
+      .eq('id', eventId);
+    if (ackError) setError(`Gagal menandai alert: ${ackError.message}`);
+    else await load();
+  }
+
+  async function onSignOut() {
+    await createClient().auth.signOut();
+    router.replace('/login');
+    router.refresh();
+  }
+
+  if (!loaded) return <p>Memuat…</p>;
+
   const hostName = new Map(hosts.map((h) => [h.id, h.name]));
 
   return (
     <div style={{ display: 'grid', gap: '2rem' }}>
       <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <h1 style={{ margin: 0 }}>SentinelOS</h1>
-        <form action={signOut}><button type="submit">Keluar</button></form>
+        <button type="button" onClick={onSignOut}>Keluar</button>
       </header>
 
-      {error === 'host' && <p role="alert" style={{ color: '#ff8a8a' }}>Host gagal ditambahkan. Periksa nama (1–100 karakter).</p>}
+      {error && <p role="alert" style={{ color: '#ff8a8a' }}>{error}</p>}
+
+      {newToken && (
+        <TokenBanner
+          title={`Token agent untuk ${newToken.hostName}`}
+          token={newToken.token}
+          onDismiss={() => setNewToken(null)}
+          link={{ href: `/hosts/${newToken.hostId}`, label: 'Buka host' }}
+        />
+      )}
 
       <section>
         <h2>Tambah host</h2>
-        <form action={addHost} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <form onSubmit={onAddHost} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           <input name="name" placeholder="Nama host" required maxLength={100} />
           <input name="hostname" placeholder="Hostname / IP (opsional)" />
           <button type="submit">Tambah</button>
@@ -52,10 +133,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <h2>Alert terbuka ({alerts.length})</h2>
         {alerts.length === 0 ? <p>Tidak ada alert terbuka.</p> : (
           <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gap: '0.5rem' }}>
-            {alerts.map((e) => (
-              <li key={e.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem' }}>
-                <span><SeverityBar severity={toSeverity(e.severity)} /><strong> {e.kind}</strong> — {hostName.get(e.host_id) ?? 'host tidak dikenal'}<br /><small>{e.message}</small></span>
-                <form action={acknowledgeEvent.bind(null, e.id)}><button type="submit">Tandai dibaca</button></form>
+            {alerts.map((ev) => (
+              <li key={ev.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem' }}>
+                <span>
+                  <SeverityBar severity={toSeverity(ev.severity)} />
+                  <strong>{ev.kind}</strong> — {hostName.get(ev.host_id) ?? 'host tidak dikenal'}
+                  <br /><small>{ev.message}</small>
+                </span>
+                <button type="button" onClick={() => onAcknowledge(ev.id)}>Tandai dibaca</button>
               </li>
             ))}
           </ul>
@@ -74,7 +159,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                   <tr key={h.id} style={{ borderTop: '1px solid #232b45' }}>
                     <td><Link href={`/hosts/${h.id}`}>{h.name}</Link></td>
                     <td>{h.hostname ?? '—'}</td>
-                    <td>{deriveHostStatus(seen, now)}</td>
+                    <td>{now ? deriveHostStatus(seen, now) : '—'}</td>
                     <td>{seen ? seen.toLocaleString('id-ID') : '—'}</td>
                   </tr>
                 );
@@ -88,12 +173,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <h2>Event terbaru</h2>
         {events.length === 0 ? <p>Belum ada event.</p> : (
           <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gap: '0.5rem' }}>
-            {events.map((e) => (
-              <li key={e.id}>
-                <SeverityBar severity={toSeverity(e.severity)} />
-                <strong> [{e.severity}] {e.kind}</strong> — {hostName.get(e.host_id) ?? 'host tidak dikenal'}
-                <div>{e.message}</div>
-                <small>{new Date(e.created_at).toLocaleString('id-ID')}</small>
+            {events.map((ev) => (
+              <li key={ev.id}>
+                <SeverityBar severity={toSeverity(ev.severity)} />
+                <strong>[{ev.severity}] {ev.kind}</strong> — {hostName.get(ev.host_id) ?? 'host tidak dikenal'}
+                <div>{ev.message}</div>
+                <small>{new Date(ev.created_at).toLocaleString('id-ID')}</small>
               </li>
             ))}
           </ul>
