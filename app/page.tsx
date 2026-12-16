@@ -106,7 +106,10 @@ export default function DashboardPage() {
     <div style={{ display: 'grid', gap: '2rem' }}>
       <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <h1 style={{ margin: 0 }}>SentinelOS</h1>
-        <button type="button" onClick={onSignOut}>Keluar</button>
+        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+          <Link href="/simulator">Simulator CCTV</Link>
+          <button type="button" onClick={onSignOut}>Keluar</button>
+        </div>
       </header>
 
       {error && <p role="alert" style={{ color: '#ff8a8a' }}>{error}</p>}

@@ -23,6 +23,18 @@ npm run dev                  # http://localhost:3000
 
 Buat user di Supabase Auth (Dashboard > Authentication > Users) untuk masuk.
 
+## Simulator desain CCTV (`/simulator`)
+
+Halaman ini berjalan sepenuhnya di browser dan tidak memerlukan login.
+
+- Sudut pandang horizontal dan vertikal dari ukuran sensor dan panjang fokus.
+- Pixel per meter (PPM) dan pixel per kaki (PPF) pada jarak target, dengan tingkat deteksi, pengenalan, atau identifikasi.
+- Jangkauan lantai dekat dan jauh, serta kemiringan ideal ke target.
+- Estimasi bitrate, total bandwidth, dan penyimpanan untuk H.264, MPEG-4, atau MJPEG.
+- Tampilan 2D atas dan samping. Ini bukan render 3D.
+
+Rumus adalah pendekatan geometri dan estimasi bitrate, bukan pengganti perangkat lunak desain profesional.
+
 ## API ingestion (agent)
 
 Setiap host punya token agent (ditampilkan sekali saat dibuat di halaman host; bisa diganti kapan saja).
