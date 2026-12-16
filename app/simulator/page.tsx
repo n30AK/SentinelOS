@@ -1,23 +1,35 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import {
   CODECS, DEFAULT_INPUT, RESOLUTIONS, SENSORS, calculate,
   type CodecName, type SensorName, type SimInput,
 } from '@/lib/cctv';
-import { SideView, TopView } from './views';
+import { PlanView, SideView, Scene3D, type PlanImage } from './views';
 
 const fmt = (n: number, d = 1) => (Number.isFinite(n) ? n.toFixed(d) : '∞');
 
 export default function SimulatorPage() {
   const [input, setInput] = useState<SimInput>(DEFAULT_INPUT);
   const [resIndex, setResIndex] = useState(3);
+  const [yawDeg, setYawDeg] = useState(0);
+  const [orbitDeg, setOrbitDeg] = useState(35);
+  const [camX, setCamX] = useState(0);
+  const [camY, setCamY] = useState(0);
+  const [planImg, setPlanImg] = useState<{ url: string; aspect: number } | null>(null);
+  const [planWidthM, setPlanWidthM] = useState(20);
+  const [planError, setPlanError] = useState<string | null>(null);
   const result = useMemo(() => calculate(input), [input]);
+
+  // Hapus object URL lama saat denah diganti atau komponen dilepas.
+  useEffect(() => () => { if (planImg) URL.revokeObjectURL(planImg.url); }, [planImg]);
+
+  const plan: PlanImage | null = planImg ? { url: planImg.url, aspect: planImg.aspect, widthM: planWidthM } : null;
 
   const set = <K extends keyof SimInput>(key: K, value: SimInput[K]) =>
     setInput((prev) => ({ ...prev, [key]: value }));
-  const num = (key: keyof SimInput) => (e: React.ChangeEvent<HTMLInputElement>) => {
+  const num = (key: keyof SimInput) => (e: ChangeEvent<HTMLInputElement>) => {
     const v = Number(e.target.value);
     if (Number.isFinite(v)) set(key, v as never);
   };
@@ -26,6 +38,31 @@ export default function SimulatorPage() {
     setResIndex(index);
     const r = RESOLUTIONS[index];
     setInput((prev) => ({ ...prev, resW: r.w, resH: r.h }));
+  }
+
+  function onPlanFile(e: ChangeEvent<HTMLInputElement>) {
+    setPlanError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!/^image\/(png|jpeg|svg\+xml)$/.test(file.type)) {
+      setPlanError('Format denah harus PNG, JPG, atau SVG. Berkas AutoCAD (DWG) dan Visio (VSDX) belum didukung; ekspor dulu sebagai gambar.');
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      setPlanImg((prev) => {
+        if (prev) URL.revokeObjectURL(prev.url);
+        return { url, aspect: img.naturalHeight / img.naturalWidth };
+      });
+      setCamX(0);
+      setCamY(0);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      setPlanError('Gambar denah tidak bisa dibaca.');
+    };
+    img.src = url;
   }
 
   return (
@@ -38,7 +75,7 @@ export default function SimulatorPage() {
         Estimasi sudut pandang, pixel density, bandwidth, dan penyimpanan untuk satu kamera. Hasil adalah pendekatan geometri, bukan pengganti perangkat lunak desain profesional.
       </p>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 1fr) minmax(280px, 1.4fr)', gap: '1.5rem', alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 1fr) minmax(300px, 1.5fr)', gap: '1.5rem', alignItems: 'start' }}>
         <section style={{ display: 'grid', gap: '0.6rem' }}>
           <h2 style={{ margin: 0 }}>Parameter</h2>
           <label>Ukuran sensor
@@ -66,6 +103,28 @@ export default function SimulatorPage() {
           <label>Kemiringan kamera ke bawah (°)
             <input type="number" min={0} max={89} step={1} value={input.tiltDeg} onChange={num('tiltDeg')} style={{ width: '100%' }} />
           </label>
+          <label>Arah kamera / yaw (°) · {yawDeg}°
+            <input type="range" min={0} max={359} step={1} value={yawDeg} onChange={(e) => setYawDeg(Number(e.target.value))} style={{ width: '100%' }} />
+          </label>
+          <label>Orbit tampilan 3D (°) · {orbitDeg}°
+            <input type="range" min={0} max={359} step={1} value={orbitDeg} onChange={(e) => setOrbitDeg(Number(e.target.value))} style={{ width: '100%' }} />
+          </label>
+
+          <h2 style={{ margin: '0.5rem 0 0' }}>Denah</h2>
+          <label>Gambar denah (PNG, JPG, SVG)
+            <input type="file" accept="image/png,image/jpeg,image/svg+xml" onChange={onPlanFile} style={{ width: '100%' }} />
+          </label>
+          {planError && <p role="alert" style={{ color: '#ff8a8a', margin: 0 }}>{planError}</p>}
+          {planImg && (
+            <label>Lebar denah sebenarnya (m)
+              <input type="number" min={1} max={500} step={0.5} value={planWidthM} onChange={(e) => setPlanWidthM(Number(e.target.value) || 1)} style={{ width: '100%' }} />
+            </label>
+          )}
+          <p style={{ margin: 0, color: '#8a93a8', fontSize: 13 }}>
+            Denah hanya ditampilkan di browser Anda dan tidak diunggah ke server. Klik di denah untuk meletakkan kamera.
+          </p>
+          <button type="button" onClick={() => { setCamX(0); setCamY(0); }}>Reset posisi kamera</button>
+
           <h2 style={{ margin: '0.5rem 0 0' }}>Bandwidth &amp; penyimpanan</h2>
           <label>Frame per detik
             <input type="number" min={1} max={60} step={1} value={input.fps} onChange={num('fps')} style={{ width: '100%' }} />
@@ -105,8 +164,18 @@ export default function SimulatorPage() {
             Ambang pengenalan umum: deteksi ≥ 25 PPM, pengenalan ≥ 125 PPM, identifikasi ≥ 250 PPM.
           </p>
           <div style={{ display: 'grid', gap: '0.5rem' }}>
-            <strong>Tampilan 2D atas</strong>
-            <TopView input={input} result={result} />
+            <strong>Denah 2D</strong>
+            <PlanView
+              input={input}
+              result={result}
+              camX={camX}
+              camY={camY}
+              yawDeg={yawDeg}
+              plan={plan}
+              onPlace={(dx, dy) => { setCamX((x) => x + dx); setCamY((y) => y + dy); }}
+            />
+            <strong>Tampilan 3D</strong>
+            <Scene3D input={input} result={result} yawDeg={yawDeg} orbitDeg={orbitDeg} />
             <strong>Tampilan 2D samping</strong>
             <SideView input={input} result={result} />
           </div>

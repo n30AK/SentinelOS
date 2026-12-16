@@ -31,7 +31,10 @@ Halaman ini berjalan sepenuhnya di browser dan tidak memerlukan login.
 - Pixel per meter (PPM) dan pixel per kaki (PPF) pada jarak target, dengan tingkat deteksi, pengenalan, atau identifikasi.
 - Jangkauan lantai dekat dan jauh, serta kemiringan ideal ke target.
 - Estimasi bitrate, total bandwidth, dan penyimpanan untuk H.264, MPEG-4, atau MJPEG.
-- Tampilan 2D atas dan samping. Ini bukan render 3D.
+- Denah 2D: unggah gambar denah (PNG, JPG, SVG), atur lebar sebenarnya, lalu klik untuk meletakkan kamera. Arah kamera diatur dengan slider yaw.
+- Tampilan 3D perspektif: frustum kamera, bidang target, dan orang, dengan orbit yang bisa diputar. Dibuat dengan proyeksi sendiri, bukan engine 3D.
+- Tampilan 2D samping.
+- DWG (AutoCAD) dan VSDX (Visio) belum didukung. Ekspor dulu sebagai gambar.
 
 Rumus adalah pendekatan geometri dan estimasi bitrate, bukan pengganti perangkat lunak desain profesional.
 
