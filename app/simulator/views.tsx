@@ -7,36 +7,34 @@ const H = 360;
 
 export type PlanImage = { url: string; aspect: number; widthM: number };
 
-/** Denah 2D: kamera di tengah, sudut pandang sesuai arah (yaw), dan latar denah bila diunggah. */
+export type PlanCam = {
+  id: string;
+  name: string;
+  input: SimInput;
+  result: SimResult;
+  x: number;
+  y: number;
+  yawDeg: number;
+};
+
+/** Denah 2D: semua kamera dengan sudut pandangnya. Kamera aktif disorot. Klik untuk memindahkan kamera aktif. */
 export function PlanView({
-  input, result, camX, camY, yawDeg, plan, onPlace,
+  cams, activeId, plan, onPlace,
 }: {
-  input: SimInput; result: SimResult; camX: number; camY: number; yawDeg: number;
-  plan: PlanImage | null; onPlace: (dx: number, dy: number) => void;
+  cams: PlanCam[]; activeId: string; plan: PlanImage | null; onPlace: (x: number, y: number) => void;
 }) {
-  const far = Math.min(Number.isFinite(result.farM) ? result.farM : LIMIT_M, LIMIT_M);
-  const spanM = Math.max(far, input.distanceM * 1.2, 10);
-  const k = W / 2 / spanM;
+  const farOf = (c: PlanCam) => Math.min(Number.isFinite(c.result.farM) ? c.result.farM : LIMIT_M, LIMIT_M);
+  // Skala: muat semua frustum dan posisi kamera dalam bidang gambar.
+  let span = 10;
+  for (const c of cams) {
+    span = Math.max(span, Math.abs(c.x) + farOf(c), Math.abs(c.y) + farOf(c), c.input.distanceM * 1.2);
+  }
+  if (plan) span = Math.max(span, plan.widthM / 2);
+  const k = W / 2 / span;
   const cx = W / 2;
   const cy = H / 2;
-  const sx = (wx: number) => cx + (wx - camX) * k;
-  const sy = (wy: number) => cy + (wy - camY) * k;
-
-  const half = rad(result.hfovDeg / 2);
-  const base = rad(yawDeg);
-  const steps = 32;
-  const pts: string[] = [`${cx},${cy}`];
-  for (let i = 0; i <= steps; i++) {
-    const a = base - half + (2 * half * i) / steps;
-    pts.push(`${sx(camX + far * Math.sin(a)).toFixed(1)},${sy(camY + far * Math.cos(a)).toFixed(1)}`);
-  }
-  const tx = camX + input.distanceM * Math.sin(base);
-  const ty = camY + input.distanceM * Math.cos(base);
-  const pw = result.footprintWM / 2;
-  const px1 = tx + pw * Math.cos(base);
-  const py1 = ty - pw * Math.sin(base);
-  const px2 = tx - pw * Math.cos(base);
-  const py2 = ty + pw * Math.sin(base);
+  const sx = (wx: number) => cx + wx * k;
+  const sy = (wy: number) => cy + wy * k;
 
   function onClick(e: React.MouseEvent<SVGSVGElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -49,7 +47,7 @@ export function PlanView({
     <svg
       viewBox={`0 0 ${W} ${H}`}
       role="img"
-      aria-label="Denah 2D; klik untuk memindahkan kamera"
+      aria-label="Denah 2D; klik untuk memindahkan kamera aktif"
       onClick={onClick}
       style={{ width: '100%', maxWidth: W, background: '#0f1528', borderRadius: 6, cursor: 'crosshair' }}
     >
@@ -64,14 +62,35 @@ export function PlanView({
           opacity={0.85}
         />
       )}
-      <polygon points={pts.join(' ')} fill="rgba(79,140,255,0.25)" stroke="#4f8cff" />
-      <line x1={cx} y1={cy} x2={sx(tx)} y2={sy(ty)} stroke="#8ab4ff" strokeDasharray="4 4" />
-      <line x1={sx(px1)} y1={sy(py1)} x2={sx(px2)} y2={sy(py2)} stroke="#ffb020" strokeWidth={4} />
-      <circle cx={cx} cy={cy} r={6} fill="#8fd694" />
-      <text x={cx + 10} y={cy + 4} fill="#e6e9f2" fontSize={12}>Kamera</text>
-      <text x={8} y={H - 10} fill="#8a93a8" fontSize={11}>
-        {Number.isFinite(result.farM) ? `Jauh ${result.farM.toFixed(1)} m` : `Jauh ≥ ${LIMIT_M} m (dibatasi tampilan)`}
-      </text>
+      {cams.map((c) => {
+        const active = c.id === activeId;
+        const far = farOf(c);
+        const half = rad(c.result.hfovDeg / 2);
+        const base = rad(c.yawDeg);
+        const pts: string[] = [`${sx(c.x).toFixed(1)},${sy(c.y).toFixed(1)}`];
+        for (let i = 0; i <= 32; i++) {
+          const a = base - half + (2 * half * i) / 32;
+          pts.push(`${sx(c.x + far * Math.sin(a)).toFixed(1)},${sy(c.y + far * Math.cos(a)).toFixed(1)}`);
+        }
+        const tx = c.x + c.input.distanceM * Math.sin(base);
+        const ty = c.y + c.input.distanceM * Math.cos(base);
+        const pw = c.result.footprintWM / 2;
+        const color = active ? '#4f8cff' : '#6b7896';
+        return (
+          <g key={c.id}>
+            <polygon points={pts.join(' ')} fill={active ? 'rgba(79,140,255,0.25)' : 'rgba(107,120,150,0.15)'} stroke={color} />
+            <line x1={sx(c.x)} y1={sy(c.y)} x2={sx(tx)} y2={sy(ty)} stroke={color} strokeDasharray="4 4" />
+            <line
+              x1={sx(tx + pw * Math.cos(base))} y1={sy(ty - pw * Math.sin(base))}
+              x2={sx(tx - pw * Math.cos(base))} y2={sy(ty + pw * Math.sin(base))}
+              stroke="#ffb020" strokeWidth={active ? 4 : 2}
+            />
+            <circle cx={sx(c.x)} cy={sy(c.y)} r={active ? 7 : 5} fill={active ? '#8fd694' : '#5a7a60'} />
+            <text x={sx(c.x) + 10} y={sy(c.y) + 4} fill="#e6e9f2" fontSize={12}>{c.name}</text>
+          </g>
+        );
+      })}
+      <text x={8} y={H - 10} fill="#8a93a8" fontSize={11}>Klik untuk memindahkan kamera aktif · origin = sudut kiri atas denah</text>
     </svg>
   );
 }

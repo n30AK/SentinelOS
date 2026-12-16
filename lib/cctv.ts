@@ -124,3 +124,32 @@ export const DEFAULT_INPUT: SimInput = {
   retentionDays: 30,
   cameras: 4,
 };
+
+export type SystemTotals = {
+  cameraCount: number;
+  totalBandwidthMbps: number;
+  totalStorageTb: number;
+  weakestCamera: string | null;
+};
+
+/**
+ * Menjumlahkan beberapa kamera yang berbeda konfigurasinya. Setiap entri memakai retensinya sendiri.
+ * weakestCamera adalah nama kamera dengan PPM terendah, sebagai petunjuk titik paling lemah.
+ */
+export function summarize(cams: { name: string; input: SimInput }[]): SystemTotals {
+  let bw = 0;
+  let tb = 0;
+  let weakest: { name: string; ppm: number } | null = null;
+  for (const c of cams) {
+    const r = calculate({ ...c.input, cameras: 1 });
+    bw += r.bitrateMbps;
+    tb += (r.gbPerDayPerCamera * c.input.retentionDays) / 1000;
+    if (!weakest || r.ppm < weakest.ppm) weakest = { name: c.name, ppm: r.ppm };
+  }
+  return {
+    cameraCount: cams.length,
+    totalBandwidthMbps: bw,
+    totalStorageTb: tb,
+    weakestCamera: weakest?.name ?? null,
+  };
+}

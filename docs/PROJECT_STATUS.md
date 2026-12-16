@@ -25,22 +25,22 @@ Diperbarui: 2026-12-16
 - Acknowledge alert dari dashboard.
 - Pengujian integrasi SQL `supabase/tests/rls_and_ingestion.sql` lulus 8/8 di project live (dengan rollback). Kontrol negatif memastikan kegagalan terlapor.
 - CI GitHub Actions (`.github/workflows/ci.yml`): type-check, unit test, build. Hijau pada setiap commit terakhir di branch.
-- 32 unit test lulus (7 berkas: severity, ingest, tokens, auth-messages, cctv, geometry).
+- 48 unit test lulus (10 berkas: severity, ingest, tokens, auth-messages, cctv, geometry, ingest-routes, notify, export).
+- Rate limit ingestion: migrasi `20261216020000_ingest_rate_limit` (tabel `ingest_rate_limits` dan fungsi `ingest_rate_check`). Batas: 300/menit per IP, 30/menit heartbeat per token, 120/menit event per token. Pengujian SQL di `supabase/tests/rate_limit.sql` lulus di project live. Gagal terbuka bila penghitung error.
+- Notifikasi webhook untuk alert critical lewat `SENTINEL_ALERT_WEBHOOK_URL` (opsional). Kegagalan webhook tidak menggagalkan ingestion.
+- Simulator multi-kamera: daftar kamera dengan posisi di denah, total bandwidth dan penyimpanan sistem, serta ekspor CSV (Excel) dan Word (.doc).
 - Simulator desain CCTV di `/simulator` (tanpa login): FOV, PPM/PPF, tingkat pengenalan, jangkauan lantai, bitrate, bandwidth, penyimpanan. Tampilan 2D atas dan samping, tampilan 3D perspektif dengan orbit, dan denah 2D (PNG/JPG/SVG) dengan kamera yang diletakkan dengan klik. Denah tidak diunggah ke server. DWG dan VSDX belum didukung.
 - Tombol uji di detail host: tandai online dan kirim event uji lewat RLS.
 
 ## Keterbatasan yang diketahui
 
-- Endpoint ingestion belum diuji end-to-end lewat HTTP terhadap Supabase dari sandbox pengembangan karena sandbox tidak bisa menjangkau `supabase.co`. Jalur SQL sudah diuji langsung di database.
-- Belum ada rate limiting pada endpoint ingestion.
+- Endpoint ingestion belum diuji end-to-end lewat HTTP terhadap Supabase dari sandbox pengembangan karena sandbox tidak bisa menjangkau `supabase.co`. Jalur SQL dan route (dengan klien palsu) sudah diuji.
+- Rate limit gagal terbuka: bila database tidak bisa dijangkau, permintaan diterima.
 - Token tampil di cookie httpOnly selama 5 menit setelah dibuat. Setelah itu tidak bisa dilihat lagi, hanya bisa diganti.
 
 ## Belum dikerjakan
 
-- Rate limiting ingestion.
-- Notifikasi (email/webhook) untuk alert critical.
+- Notifikasi email (perlu pilihan penyedia pengiriman email).
 - Grafik dan retensi data.
 - Import denah DWG (AutoCAD) dan VSDX (Visio). Perlu parser atau layanan konversi di server.
-- Banyak kamera dalam satu denah.
-- Ekspor laporan Word dan Excel.
 - Verifikasi visual tampilan SVG simulator di browser (sandbox tidak bisa menampilkan halaman dengan benar).

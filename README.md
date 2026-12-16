@@ -83,3 +83,14 @@ Respons: `401` untuk token salah, `400` untuk payload tidak valid, `201` untuk e
 - [ ] Rate limiting pada endpoint ingestion
 - [ ] Notifikasi (email/webhook) untuk alert critical
 - [ ] Grafik event dan retensi data
+
+## Keamanan ingestion
+
+- Rate limit per IP (300/menit) dan per token agent (heartbeat 30/menit, event 120/menit). Melebihi batas: `429` dengan `Retry-After: 60`.
+- Notifikasi critical: atur `SENTINEL_ALERT_WEBHOOK_URL` di server untuk menerima POST JSON setiap event critical.
+
+## Simulator: multi-kamera dan ekspor
+
+- Tambahkan beberapa kamera, lalu atur posisi tiap kamera di denah (klik atau isi X/Y).
+- Ringkasan sistem menjumlahkan bandwidth dan penyimpanan tiap kamera dengan retensinya sendiri.
+- Unduh hasil sebagai CSV (dibuka di Excel) atau Word (.doc). Nilai yang diawali `=`, `+`, `-`, `@` diberi apostrof agar tidak dieksekusi sebagai formula.
