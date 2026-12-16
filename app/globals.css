@@ -1,0 +1,18 @@
+/* Warna tautan dan tombol disesuaikan dengan tema gelap agar terbaca. */
+a {
+  color: #8ab4ff;
+}
+a:hover {
+  color: #b5d0ff;
+}
+button {
+  cursor: pointer;
+}
+input,
+select {
+  background: #141a2e;
+  color: #e6e9f2;
+  border: 1px solid #2a3350;
+  border-radius: 4px;
+  padding: 0.4rem 0.5rem;
+}
