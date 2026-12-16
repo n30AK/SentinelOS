@@ -1,6 +1,6 @@
 # Rancangan: multi-agen AI untuk SentinelOS
 
-Status: **belum diimplementasikan.** Dokumen ini adalah rancangan untuk ditinjau.
+Status: **sebagian diimplementasikan.** Bagian deterministik sudah ada (lihat bagian "Sudah diimplementasikan"). Bagian model belum ada karena penyedia model dan kebijakan denah belum diputuskan.
 
 Catatan istilah: "agent" di kode SentinelOS saat ini berarti *agent host* (program di mesin yang mengirim heartbeat dan event). Dokumen ini membahas *agen AI*, yaitu komponen yang memakai model bahasa atau visi.
 
@@ -54,3 +54,12 @@ Pengguna → Orkestrator (aturan)
 
 - Tidak ada pemanggilan model di kode. Tidak ada tabel `agent_jobs`. Tidak ada worker.
 - Pembaca denah dan 3D berbasis gambar belum ada.
+
+## Sudah diimplementasikan (tanpa model)
+
+- `lib/agents/coverage.ts`: analis cakupan dengan aturan tetap. Temuan: di bawah deteksi (kritis), di bawah pengenalan, target di luar jangkauan lantai, kemiringan jauh dari ideal, dan kamera berdekatan yang searah. Ditampilkan di simulator.
+- `lib/agents/triage.ts`: triage alert terbuka berdasarkan severity, pengulangan per host dan jenis, serta kebaruan. Belum ditampilkan di dashboard.
+- `lib/agents/report.ts`: laporan analisis (.doc) dengan narasi templat. Narator dapat diganti dengan model nanti tanpa mengubah struktur laporan.
+- 59 unit test lulus (`tests/agents.test.ts` dan lainnya).
+
+Yang masih menunggu keputusan: penyedia model, kebijakan pengiriman denah, dan worker untuk job asinkron.

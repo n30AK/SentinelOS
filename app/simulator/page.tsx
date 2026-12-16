@@ -7,6 +7,8 @@ import {
   type CodecName, type SensorName, type SimInput,
 } from '@/lib/cctv';
 import { toCsv, toWordHtml } from '@/lib/export';
+import { analyzeCoverage, type CamSpec } from '@/lib/agents/coverage';
+import { coverageReportHtml } from '@/lib/agents/report';
 import { PlanView, SideView, Scene3D, type PlanCam, type PlanImage } from './views';
 
 type Cam = { id: string; name: string; input: SimInput; x: number; y: number; yawDeg: number };
@@ -30,6 +32,8 @@ export default function SimulatorPage() {
   const result = useMemo(() => calculate(active.input), [active.input]);
   const totals = useMemo(() => summarize(cams.map((c) => ({ name: c.name, input: c.input }))), [cams]);
   const planCams: PlanCam[] = cams.map((c) => ({ ...c, result: calculate(c.input) }));
+  const findings = useMemo(() => analyzeCoverage(cams as CamSpec[]), [cams]);
+  const sevColor = { critical: '#ff8a8a', warning: '#ffb020', info: '#8ab4ff' } as const;
 
   // Lepas object URL denah saat diganti atau komponen dilepas.
   useEffect(() => () => { if (planImg) URL.revokeObjectURL(planImg.url); }, [planImg]);
@@ -122,6 +126,10 @@ export default function SimulatorPage() {
       { heading: 'Ringkasan sistem', rows: [['Item', 'Nilai'], ...totalRows()] },
     ]);
     download('simulasi-cctv.doc', html, 'application/msword');
+  }
+
+  function exportAnalysis() {
+    download('analisis-cakupan-cctv.doc', coverageReportHtml(cams.map((c) => ({ name: c.name, input: c.input })), findings), 'application/msword');
   }
 
   return (
@@ -244,6 +252,20 @@ export default function SimulatorPage() {
               <Row label="Kamera dengan PPM terendah" value={totals.weakestCamera ?? '-'} />
             </tbody>
           </table>
+          <h2 style={{ margin: 0 }}>Analisis cakupan</h2>
+          {findings.length === 0 ? (
+            <p style={{ margin: 0 }}>Tidak ada temuan. Desain memenuhi aturan dasar.</p>
+          ) : (
+            <ul style={{ margin: 0, paddingLeft: '1.2rem', display: 'grid', gap: '0.35rem' }}>
+              {findings.map((f, i) => (
+                <li key={i}><strong style={{ color: sevColor[f.severity] }}>{f.severity}</strong> · {f.message}</li>
+              ))}
+            </ul>
+          )}
+          <div><button type="button" onClick={exportAnalysis}>Unduh laporan analisis (.doc)</button></div>
+          <p style={{ margin: 0, color: '#8a93a8', fontSize: 13 }}>
+            Analisis ini memakai aturan tetap (tanpa AI). Ringkasan laporan memakai templat.
+          </p>
           <p style={{ margin: 0, color: '#8a93a8', fontSize: 13 }}>
             Ambang pengenalan umum: deteksi ≥ 25 PPM, pengenalan ≥ 125 PPM, identifikasi ≥ 250 PPM.
           </p>

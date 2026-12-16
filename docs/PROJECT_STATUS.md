@@ -25,7 +25,8 @@ Diperbarui: 2026-12-16
 - Acknowledge alert dari dashboard.
 - Pengujian integrasi SQL `supabase/tests/rls_and_ingestion.sql` lulus 8/8 di project live (dengan rollback). Kontrol negatif memastikan kegagalan terlapor.
 - CI GitHub Actions (`.github/workflows/ci.yml`): type-check, unit test, build. Hijau pada setiap commit terakhir di branch.
-- 48 unit test lulus (10 berkas: severity, ingest, tokens, auth-messages, cctv, geometry, ingest-routes, notify, export).
+- 59 unit test lulus (11 berkas, termasuk agents, ingest-routes, notify, export).
+- Analis cakupan deterministik di simulator dan laporan analisis (.doc). Triage alert ada di `lib/agents/triage.ts` tetapi belum ditampilkan di dashboard.
 - Rate limit ingestion: migrasi `20261216020000_ingest_rate_limit` (tabel `ingest_rate_limits` dan fungsi `ingest_rate_check`). Batas: 300/menit per IP, 30/menit heartbeat per token, 120/menit event per token. Pengujian SQL di `supabase/tests/rate_limit.sql` lulus di project live. Gagal terbuka bila penghitung error.
 - Notifikasi webhook untuk alert critical lewat `SENTINEL_ALERT_WEBHOOK_URL` (opsional). Kegagalan webhook tidak menggagalkan ingestion.
 - Simulator multi-kamera: daftar kamera dengan posisi di denah, total bandwidth dan penyimpanan sistem, serta ekspor CSV (Excel) dan Word (.doc).
