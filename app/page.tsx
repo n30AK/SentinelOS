@@ -24,9 +24,9 @@ export default function DashboardPage() {
 
   const load = useCallback(async () => {
     const supabase = createClient();
-    const { data: { user }, error: userError } = await supabase.auth.getUser();
-    if (userError || !user) {
-      router.replace('/login');
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      router.replace('/login?reason=no-session');
       return;
     }
     const [h, a, e] = await Promise.all([

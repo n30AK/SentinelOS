@@ -1,14 +1,19 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { createClient } from '@/lib/supabase/browser';
 import { loginErrorMessage } from '@/lib/auth-messages';
 
 export default function LoginPage() {
-  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const reason = new URLSearchParams(window.location.search).get('reason');
+    if (reason === 'no-session') {
+      setError('Sesi masuk tidak terbaca di browser. Pastikan cookie dan penyimpanan lokal tidak diblokir, lalu masuk lagi.');
+    }
+  }, []);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -27,8 +32,14 @@ export default function LoginPage() {
       setError(loginErrorMessage(authError));
       return;
     }
-    router.replace('/');
-    router.refresh();
+    // Pastikan sesi benar-benar tersimpan sebelum pindah halaman.
+    const { data: { session } } = await createClient().auth.getSession();
+    if (!session) {
+      setError('Login berhasil di server, tetapi sesi tidak tersimpan di browser. Periksa pengaturan cookie browser.');
+      return;
+    }
+    // Navigasi penuh agar halaman berikutnya membaca cookie sesi yang baru.
+    window.location.assign('/');
   }
 
   return (

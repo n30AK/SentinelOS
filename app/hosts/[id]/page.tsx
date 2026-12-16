@@ -26,9 +26,9 @@ export default function HostPage({ params }: { params: Promise<{ id: string }> }
 
   const load = useCallback(async () => {
     const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      router.replace('/login');
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      router.replace('/login?reason=no-session');
       return;
     }
     const { data: h, error: hostError } = await supabase
